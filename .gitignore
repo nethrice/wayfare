@@ -1,0 +1,9 @@
+vendor-src/
+Frameworks/
+*.xcodeproj/
+build/
+DerivedData/
+.build/
+.swiftpm/
+*.ipa
+.DS_Store

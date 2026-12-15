@@ -1,0 +1,104 @@
+name: Build
+
+on:
+  push:
+    tags: ["v*"]
+    branches: ["**"]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1); fi
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          xcrun simctl list runtimes | grep -i ios || true
+
+      - name: Cache native dependencies
+        uses: actions/cache@v4
+        with:
+          path: Frameworks
+          key: frameworks-${{ hashFiles('scripts/fetch-deps.sh') }}
+
+      - name: Fetch native dependencies
+        run: ./scripts/fetch-deps.sh
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Test WayfareCore
+        run: swift test --package-path WayfareCore 2>&1 | tail -60; exit ${PIPESTATUS[0]}
+
+      - name: Build for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild build -project Wayfare.xcodeproj -scheme Wayfare \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | grep -v '^$' | tail -150
+
+      - name: Archive for device (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild archive -project Wayfare.xcodeproj -scheme Wayfare \
+            -destination 'generic/platform=iOS' -archivePath build/Wayfare.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet 2>&1 | grep -v '^$' | tail -150
+
+      - name: Package IPA
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/Wayfare.xcarchive/Products/Applications/Wayfare.app Payload/
+          zip -qry Wayfare.ipa Payload
+          ls -la Wayfare.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wayfare.ipa
+          path: Wayfare.ipa
+          if-no-files-found: error
+
+      - name: Simulator screenshots
+        continue-on-error: true
+        run: |
+          set -x
+          DEVICE=$(xcrun simctl list devices available | grep -E 'iPhone 1[6-9]|iPhone 2' | grep -v Plus | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" build/sim/Build/Products/Debug-iphonesimulator/Wayfare.app
+          xcrun simctl privacy "$DEVICE" grant location com.example.wayfare || true
+          mkdir -p screenshots
+          xcrun simctl launch "$DEVICE" com.example.wayfare -demo
+          sleep 12; xcrun simctl io "$DEVICE" screenshot screenshots/1-map.png
+          sleep 10; xcrun simctl io "$DEVICE" screenshot screenshots/2-trip.png
+          xcrun simctl ui "$DEVICE" appearance dark
+          sleep 5; xcrun simctl io "$DEVICE" screenshot screenshots/3-dark.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" Wayfare.ipa --generate-notes || gh release upload "$GITHUB_REF_NAME" Wayfare.ipa --clobber
