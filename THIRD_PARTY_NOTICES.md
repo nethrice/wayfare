@@ -1,6 +1,6 @@
 # Third-party notices
 
-Wayfare is licensed under the GNU Affero General Public License v3.0 (see LICENSE). It links or adapts:
+wayfare is licensed under the GNU Affero General Public License v3.0 (see LICENSE). It links or adapts:
 
 ## em_proxy: AGPL-3.0
 Copyright (c) Jackson Coxson and SideStore contributors. https://github.com/SideStore/em_proxy
@@ -28,7 +28,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ## StikDebug: AGPL-3.0
 Copyright (c) Stephen and StikDebug contributors. https://github.com/StephenDev0/StikDebug
-Wayfare's connection sequence, its loopback tunnel test, the Remote Pairing port discovery and the DDI download source follow StikDebug's implementation. The prebuilt `libidevice_ffi.a` is downloaded from StikDebug's repository at a pinned commit.
+wayfare's connection sequence, its loopback tunnel test, the Remote Pairing port discovery and the DDI download source follow StikDebug's implementation. The prebuilt `libidevice_ffi.a` is downloaded from StikDebug's repository at a pinned commit.
 
 ## Developer Disk Images
 Apple's images are downloaded at runtime from https://github.com/doronz88/DeveloperDiskImage. They are not redistributed in the app.

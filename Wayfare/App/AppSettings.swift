@@ -35,7 +35,6 @@ final class AppSettings {
     var mapStyle: MapStyleChoice { didSet { defaults.set(mapStyle.rawValue, forKey: "mapStyle") } }
     var portOverrideText: String { didSet { defaults.set(portOverrideText, forKey: "portOverride") } }
     var hasCompletedOnboarding: Bool { didSet { defaults.set(hasCompletedOnboarding, forKey: "onboarded") } }
-    var tunnelAdded: Bool { didSet { defaults.set(tunnelAdded, forKey: "tunnelAdded") } }
 
     init() {
         let metricDefault = Locale.current.measurementSystem == .metric || Locale.current.measurementSystem == .uk ? UnitSystem.metric : .imperial
@@ -47,7 +46,6 @@ final class AppSettings {
         mapStyle = MapStyleChoice(rawValue: defaults.string(forKey: "mapStyle") ?? "") ?? .standard
         portOverrideText = defaults.string(forKey: "portOverride") ?? ""
         hasCompletedOnboarding = defaults.bool(forKey: "onboarded")
-        tunnelAdded = defaults.bool(forKey: "tunnelAdded")
     }
 
     var portOverride: UInt16? {

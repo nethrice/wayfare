@@ -1,6 +1,6 @@
-# Wayfare architecture
+# wayfare architecture
 
-Wayfare sets the iPhone's system-wide location through Apple's DVT LocationSimulation service (the one Xcode and StikDebug use). It reaches that service on the device itself through a WireGuard loopback tunnel. The tunnel is served by em_proxy running inside the Wayfare process.
+wayfare sets the iPhone's system-wide location through Apple's DVT LocationSimulation service (the one Xcode and StikDebug use). It reaches that service on the device itself through a WireGuard loopback tunnel. The tunnel is served by em_proxy running inside the wayfare process.
 
 ## Binaries
 
@@ -23,7 +23,7 @@ Wayfare sets the iPhone's system-wide location through Apple's DVT LocationSimul
 
 ## WireGuard config
 
-It is identical to SideStore's `SideStore.conf`, with the tunnel named after the shared file `Wayfare.conf`:
+It is identical to SideStore's `SideStore.conf`, with the tunnel named after the shared file `wayfare.conf`:
 
 ```
 [Interface]
@@ -45,7 +45,7 @@ em_proxy: `set_log_callback`, `start_emotional_damage("127.0.0.1:51820")` (`-4` 
 
 idevice:
 - Pairing: `rp_pairing_file_from_bytes`, `rp_pairing_file_to_bytes`, `rp_pairing_file_free`, `idevice_pairing_file_from_bytes`
-- RPPairing tunnel: `tunnel_create_rppairing(addr, len, "Wayfare", rp, NULL, NULL, &adapter, &handshake)` (borrows the pairing file and may refresh it, so Wayfare re-saves it)
+- RPPairing tunnel: `tunnel_create_rppairing(addr, len, "wayfare", rp, NULL, NULL, &adapter, &handshake)` (borrows the pairing file and may refresh it, so wayfare re-saves it)
 - Lockdown tunnel: `idevice_tcp_provider_new` (consumes pairing) → `core_device_proxy_connect` → `core_device_proxy_get_server_rsd_port` → `core_device_proxy_create_tcp_adapter` (consumes proxy) → `adapter_connect(rsd_port)` → `rsd_handshake_new` (consumes stream)
 - DDI: `image_mounter_connect_rsd`, `image_mounter_copy_devices`, `lockdownd_connect_rsd` + `lockdownd_get_value("UniqueChipID")`, `image_mounter_mount_personalized_rsd`; on iOS 26.4+: `cryptexd_installed_ddi`, `cryptex1_assets_load`, `cryptexd_install_ddi`
 - Location: `remote_server_connect_rsd` → `location_simulation_new` (borrows the server, so both are kept alive together) → `location_simulation_set(lat, lon)` / `location_simulation_clear`

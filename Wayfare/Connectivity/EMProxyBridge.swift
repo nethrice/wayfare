@@ -15,7 +15,7 @@ enum EMProxyBridge {
             case .portInUse:
                 "Port 51820 on this iPhone is already in use, probably by another app's tunnel server. Close SideStore, StikDebug or similar apps (swipe them away), then tap Retry."
             case .failed(let code):
-                "The built-in WireGuard server could not start (code \(code)). Restart Wayfare and try again."
+                "The built-in WireGuard server could not start (code \(code)). Restart wayfare and try again."
             }
         }
     }

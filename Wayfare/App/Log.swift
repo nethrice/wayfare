@@ -8,7 +8,7 @@ struct AppLog: Sendable {
 
     init(_ category: String) {
         self.category = category
-        self.logger = Logger(subsystem: "com.example.wayfare", category: category)
+        self.logger = Logger(subsystem: "dev.nethrice.wayfare", category: category)
     }
 
     func debug(_ message: String) { logger.debug("\(message, privacy: .public)"); LogStore.shared.append("DEBUG", category, message) }

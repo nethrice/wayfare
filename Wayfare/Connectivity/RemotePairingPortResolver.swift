@@ -21,7 +21,7 @@ enum RemotePairingPortResolver {
 }
 
 private final class BonjourPortLookup: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "com.example.wayfare.bonjour")
+    private let queue = DispatchQueue(label: "dev.nethrice.wayfare.bonjour")
     private let timeout: TimeInterval
     private var finish: ((UInt16?) -> Void)?
     private var browser: NWBrowser?

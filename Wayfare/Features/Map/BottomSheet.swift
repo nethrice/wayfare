@@ -36,7 +36,7 @@ struct BottomSheet: View {
             Button("Import") { model.confirmPendingPairing() }
             Button("Cancel", role: .cancel) { model.pendingPairingData = nil }
         } message: {
-            Text("Another app sent Wayfare a pairing file. It lets Wayfare control developer services on this iPhone. Import it only if you asked for it.")
+            Text("Another app sent wayfare a pairing file. It lets wayfare control developer services on this iPhone. Import it only if you asked for it.")
         }
         .alert("Something went wrong", isPresented: Binding(get: { model.alertMessage != nil }, set: { if !$0 { model.alertMessage = nil } })) {
             Button("OK", role: .cancel) { model.alertMessage = nil }
@@ -59,6 +59,9 @@ struct IdleSheetView: View {
                 header
                 if !model.connection.isReady && !model.isDemo {
                     connectionHint
+                    if !model.connection.status(.tunnel).isOK {
+                        tunnelCard
+                    }
                 }
                 section("Saved", items: saved.prefix(8).map { ($0.name, $0.coordinate, "star.fill") })
                 section("Recent", items: recents.prefix(10).map { ($0.name, $0.coordinate, "clock") })
@@ -77,7 +80,7 @@ struct IdleSheetView: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Wayfare").font(.title2.bold())
+                Text("wayfare").font(.title2.bold())
                 Text(model.isSimulating ? "Holding a simulated location" : "Long-press the map to pick a place")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -93,6 +96,19 @@ struct IdleSheetView: View {
             .buttonStyle(.glass)
             .accessibilityLabel("Settings")
         }
+    }
+
+    private var tunnelCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("WireGuard tunnel", systemImage: "network.badge.shield.half.filled")
+                .font(.headline)
+            Text("Add the wayfare tunnel to WireGuard once, then turn it on. If WireGuard isn't in the share sheet, save the file and import it in WireGuard with + › Create from file or archive.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            WireGuardCardButtons()
+        }
+        .padding(14)
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
     }
 
     private var connectionHint: some View {

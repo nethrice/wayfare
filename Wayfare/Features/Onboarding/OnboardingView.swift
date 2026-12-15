@@ -16,49 +16,43 @@ struct OnboardingView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Wayfare sets this iPhone's location through Apple's developer location service, over a private WireGuard tunnel that never leaves the phone. Work through the list once.")
+                    Text("wayfare sets this iPhone's location through Apple's developer location service, over a private WireGuard tunnel that never leaves the phone. Work through the list once.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                step(1, "Developer Mode", deviceReached ? .pass : (c.status(.device).isFailed || c.status(.ddi).isFailed ? .fail : .unknown),
-                     "Settings › Privacy & Security › Developer Mode, turn it on and restart. Wayfare confirms it once it reaches the device.")
-                step(2, "WireGuard installed", wireGuardInstalled ? .pass : .fail,
-                     "Install the free WireGuard app from the App Store.") {
-                    if let store = WireGuardConfig.appStoreURL { Link("Open App Store", destination: store) }
-                }
-                step(3, "Tunnel added", model.settings.tunnelAdded || c.status(.tunnel).isOK ? .pass : .unknown,
-                     "Share the Wayfare tunnel to WireGuard and allow the VPN configuration.") {
-                    if let url = try? WireGuardConfig.writeFile() {
-                        ShareLink(item: url) { Label("Add tunnel to WireGuard", systemImage: "plus.circle.fill") }
-                            .simultaneousGesture(TapGesture().onEnded { model.settings.tunnelAdded = true })
+                step(1, "WireGuard tunnel", tunnelCheck,
+                     tunnelDetail) {
+                    WireGuardCardButtons()
+                        .buttonBorderShape(.capsule)
+                    if let store = WireGuardConfig.appStoreURL {
+                        Link("Get WireGuard on the App Store", destination: store)
                     }
                 }
-                step(4, "Tunnel on", c.status(.tunnel).isOK ? .pass : (c.status(.tunnel).isFailed ? .fail : .unknown),
-                     c.status(.tunnel).isFailed ? c.status(.tunnel).detail : "Turn on the Wayfare tunnel in WireGuard or Settings › VPN, then come back.") {
-                    if let url = WireGuardConfig.openAppURL { Link("Open WireGuard", destination: url) }
-                }
-                step(5, "Paired", c.pairing != nil && deviceReached ? .pass : (c.pairing == nil || c.status(.device).isFailed ? .fail : .unknown),
-                     c.status(.device).isFailed ? c.status(.device).detail : "Import a pairing file, or get it from SideStore if you installed Wayfare with SideStore.") {
+                step(2, "Developer Mode", deviceReached ? .pass : .unknown,
+                     deviceReached ? "On. wayfare reached the device's developer services."
+                        : "Turn it on in Settings › Privacy & Security › Developer Mode, then restart. iOS doesn't let apps read this setting, so wayfare confirms it through the tunnel once steps 1 and 3 are done.")
+                step(3, "Paired", c.pairing != nil && deviceReached ? .pass : (c.pairing == nil || c.status(.device).isFailed ? .fail : .unknown),
+                     c.status(.device).isFailed ? c.status(.device).detail : (c.pairing == nil ? "Import a pairing file, or get it from SideStore if you installed wayfare with SideStore." : "Pairing file imported. It's checked once the tunnel is on.")) {
                     Button("Import pairing file") { showImporter = true }
                     Button("Get from SideStore") { c.requestPairingFromSideStore() }
                 }
-                step(6, "Developer Disk Image mounted", c.status(.ddi).isOK ? .pass : (c.status(.ddi).isFailed ? .fail : .unknown),
+                step(4, "Developer Disk Image mounted", c.status(.ddi).isOK ? .pass : (c.status(.ddi).isFailed ? .fail : .unknown),
                      c.status(.ddi).detail == "Waiting" ? "Downloaded and mounted automatically once paired." : c.status(.ddi).detail)
-                step(7, "Test teleport", testPassed ? .pass : .unknown,
+                step(5, "Test teleport", testPassed ? .pass : .unknown,
                      "Moves your location to Apple Park for a moment, then back.") {
                     Button(testing ? "Testing…" : "Run test") { runTest() }
                         .disabled(!c.isReady || testing)
                 }
                 Section {
                     Button("Retry checks") { c.retry() }
-                    Button(testPassed ? "Start using Wayfare" : "Skip for now") {
+                    Button(testPassed ? "Start using wayfare" : "Skip for now") {
                         model.settings.hasCompletedOnboarding = true
                         dismiss()
                     }
                     .bold()
                 }
             }
-            .navigationTitle("Set up Wayfare")
+            .navigationTitle("Set up wayfare")
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.propertyList, .data, .item]) { result in
                 if case .success(let url) = result {
                     do { try c.importPairing(from: url) } catch { model.alertMessage = error.localizedDescription }
@@ -68,8 +62,16 @@ struct OnboardingView: View {
     }
 
     private var deviceReached: Bool { model.connection.status(.device).isOK }
-    private var wireGuardInstalled: Bool {
-        WireGuardConfig.openAppURL.map { UIApplication.shared.canOpenURL($0) } ?? false
+    private var tunnelCheck: Check {
+        let t = model.connection.status(.tunnel)
+        return t.isOK ? .pass : (t.isFailed ? .fail : .unknown)
+    }
+
+    private var tunnelDetail: String {
+        let t = model.connection.status(.tunnel)
+        if t.isOK { return "On and answering." }
+        if case .pending = t { return "Install WireGuard from the App Store, add the wayfare tunnel, then turn it on in WireGuard or Settings › VPN." }
+        return t.detail
     }
 
     private func runTest() {

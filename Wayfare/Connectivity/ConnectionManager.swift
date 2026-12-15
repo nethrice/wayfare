@@ -156,17 +156,7 @@ final class ConnectionManager {
         }
 
         set(.tunnel, .working("Checking 10.7.0.1"))
-        switch await backend.probeTunnel() {
-        case .wireGuardOff:
-            stageFailureIsWireGuardOff = true
-            fail(.tunnel, "WireGuard is off. Open WireGuard and turn on the Wayfare tunnel.")
-            return
-        case .notLooping:
-            fail(.tunnel, "The tunnel is on but nothing answers. Make sure the active tunnel is the Wayfare one (re-add it from Wayfare), then tap Retry.")
-            return
-        case .reachable:
-            set(.tunnel, .ok("10.7.0.1 is reachable"))
-        }
+        guard await waitForTunnel() else { return }
 
         guard let pairing else {
             fail(.pairing, "No pairing file yet. Import one, or get it from SideStore.")
@@ -215,6 +205,37 @@ final class ConnectionManager {
         }
     }
 
+    /// How long to wait for WireGuard to re-handshake with a freshly started em_proxy.
+    /// WireGuard only starts a new handshake after ~15 s without replies (keepalive 10 s +
+    /// rekey 5 s), so after wayfare restarts the old session needs that long to be replaced.
+    static let tunnelHandshakeWait: Double = 25
+
+    /// Probes the tunnel, waiting through WireGuard's re-handshake if the interface is up but not looping yet.
+    private func waitForTunnel() async -> Bool {
+        let clock = ContinuousClock()
+        let start = clock.now
+        while true {
+            switch await backend.probeTunnel() {
+            case .reachable:
+                set(.tunnel, .ok("10.7.0.1 is reachable"))
+                return true
+            case .wireGuardOff:
+                stageFailureIsWireGuardOff = true
+                fail(.tunnel, "WireGuard is off. Open the WireGuard app and turn on the wayfare tunnel.")
+                return false
+            case .notLooping:
+                let waited = (clock.now - start).components.seconds
+                if Double(waited) >= Self.tunnelHandshakeWait {
+                    fail(.tunnel, "The tunnel is on but nothing answers. Check that the active tunnel in WireGuard is the wayfare one, or turn it off and on again, then tap Retry.")
+                    return false
+                }
+                set(.tunnel, .working("WireGuard is reconnecting to wayfare (\(waited) s). After wayfare restarts this takes up to 15 seconds; turning the tunnel off and on in WireGuard makes it instant."))
+                try? await Task.sleep(for: .seconds(1.5))
+                if Task.isCancelled { return false }
+            }
+        }
+    }
+
     private func fail(_ stage: ConnectionStage, _ message: String) {
         set(stage, .failed(message))
         lastError = message
@@ -227,7 +248,7 @@ final class ConnectionManager {
             if e.looksLikePairingRejected {
                 return "The iPhone rejected the pairing file. Make a new one (passcode changes invalidate it) and import it. Details: \(e.message)"
             }
-            return "\(e.message). Unlock the iPhone, keep Wayfare open, and tap Retry."
+            return "\(e.message). Unlock the iPhone, keep wayfare open, and tap Retry."
         }
         return error.localizedDescription
     }
@@ -364,7 +385,7 @@ final class ConnectionManager {
         let info = Bundle.main.infoDictionary
         let version = "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
         var lines = [
-            "Wayfare \(version)",
+            "wayfare \(version)",
             "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)",
             "DDI method: \(DDIManager.Method.current.rawValue)",
             "Pairing: \(pairing?.kind.rawValue ?? "none")",

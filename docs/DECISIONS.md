@@ -1,15 +1,15 @@
 # Decisions
 
-1. **The name is Wayfare, not Drift.** The user asked for it. The bundle ID is `com.example.wayfare` and the URL scheme is `wayfare`.
+1. **The name is wayfare, all lowercase, not Drift.** The display name and every UI string are lowercase. Internal target and module names (`Wayfare`, `WayfareCore`) stay capitalized because users never see them. The bundle ID is `dev.nethrice.wayfare` (the owner controls nethrice.dev) and the URL scheme is `wayfare`. The hostname sent to the device during pairing stays "Wayfare", so existing pairings keep working.
 2. **CI runs on the session branch.** The workflow triggers on every branch and on `v*` tags, because this session may only push to `claude/loving-pascal-xc479h`.
 3. **idevice comes from StikDebug's vendored `libidevice_ffi.a`.** idevice has no release with an iOS library, and building it from source in CI would cost 10+ minutes. The pinned StikDebug commit is the one StikDebug ships, and it is checked by SHA-256. It contains only an arm64 device slice, so the Simulator build uses the mock backend.
 4. **em_proxy comes from the v0.9.3 release XCFramework**, linked as a static library through module maps. It isn't an SPM binaryTarget, so both libraries are handled the same way.
 5. **WireGuard keys are em_proxy's built-in keys**, which also means SideStore's config. They only protect a tunnel that never leaves the phone. Per-install keys need a patched em_proxy (ROADMAP).
 6. **The real code differs from the brief:**
-   - StikDebug's current code connects only over RPPairing. It finds the RemotePairing port with Bonjour, falls back to 49152, and uses lockdown port 62078 only through CoreDeviceProxy. Wayfare supports both: RPPairing as StikDebug does, and lockdown pairing through `idevice_tcp_provider_new` + CoreDeviceProxy for iOS 17.4–26.3.
-   - On iOS 26.4+ the DDI is a cryptex (`cryptexd_install_ddi`), not a personalized image. Wayfare follows StikDebug and picks the method from the iOS version.
-   - `location_simulation_new` borrows the remote server, so Wayfare keeps the server alive until the location handle is freed.
-   - Wayfare uses no heartbeat client. StikDebug keeps location alive by re-sending every 4 s, and Wayfare does the same; a blocking `heartbeat_get_marco` loop would also block the serialized FFI actor.
+   - StikDebug's current code connects only over RPPairing. It finds the RemotePairing port with Bonjour, falls back to 49152, and uses lockdown port 62078 only through CoreDeviceProxy. wayfare supports both: RPPairing as StikDebug does, and lockdown pairing through `idevice_tcp_provider_new` + CoreDeviceProxy for iOS 17.4–26.3.
+   - On iOS 26.4+ the DDI is a cryptex (`cryptexd_install_ddi`), not a personalized image. wayfare follows StikDebug and picks the method from the iOS version.
+   - `location_simulation_new` borrows the remote server, so wayfare keeps the server alive until the location handle is freed.
+   - wayfare uses no heartbeat client. StikDebug keeps location alive by re-sending every 4 s, and wayfare does the same; a blocking `heartbeat_get_marco` loop would also block the serialized FFI actor.
 7. **"Get from SideStore"** opens `sidestore://pairing?urlname=wayfare` and expects `wayfare://pairingFile?data=<base64>` back, as the brief describes. I didn't verify this against SideStore's source in this session. The import asks for confirmation and accepts standard and URL-safe base64.
 8. **Loop on an open route** goes there and back along the same path, because teleporting back to the start would break the "no jumps" rule. A route whose ends are under 30 m apart is closed and repeats as a circuit.
 9. **Natural stops for walking** are spaced about 700 m apart on average (random 0.5–1.5×), plus a 10 % chance at maneuvers.
@@ -17,3 +17,7 @@
 11. **Deprecated MapKit/CoreLocation API.** `MKPlacemark` and `CLGeocoder` are deprecated in iOS 26 but still exist. They're used because their signatures are known; moving to `MKMapItem(location:address:)` and `MKReverseGeocodingRequest` is on the ROADMAP.
 12. **Developer Mode is inferred, not queried.** No public API reports it, so onboarding marks it done once the device tunnel connects.
 13. **The pairing file lives in Application Support**, excluded from backup and protected with `completeUntilFirstUserAuthentication`, so background reconnects can read it.
+14. **There is no "WireGuard installed" check and no "Open WireGuard" button.** Both relied on a `wireguard://` URL scheme, which the WireGuard iOS app doesn't register. iOS also limits `canOpenURL` to declared schemes, so the check was always false. The setup step now passes when the tunnel actually answers.
+15. **wayfare no longer declares the `.conf` type.** When the app claims that extension, the share sheet may route the file away from WireGuard, which declares `.conf` itself. "Save as file" is offered next to "Add to WireGuard" everywhere as a dependable fallback.
+16. **wayfare waits through WireGuard's re-handshake.** When wayfare restarts, em_proxy starts with no session, and WireGuard keeps sending on its old one. WireGuard only starts a new handshake after keepalive (10 s) plus rekey (5 s) pass without replies, about 15 s. So when the tunnel interface is up but not looping, wayfare keeps probing for up to 25 s and says why, instead of failing at once.
+17. **Developer Mode is confirmed through the tunnel.** iOS has no API for apps to read it, so the checklist shows it as pending until the device's developer services answer.

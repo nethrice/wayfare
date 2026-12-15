@@ -3,7 +3,7 @@ import Foundation
 /// The WireGuard configuration Wayfare asks the user to import. It matches the keys compiled into
 /// em_proxy v0.9.3 (SideStore's published config) and routes only 10.7.0.1/32 into the tunnel.
 enum WireGuardConfig {
-    static let tunnelName = "Wayfare"
+    static let tunnelName = "wayfare"
     static let interfaceAddress = "10.7.0.10/24"
     static let deviceAddress = "10.7.0.1"
     static let endpointHost = "127.0.0.1"
@@ -31,7 +31,7 @@ enum WireGuardConfig {
         """
     }
 
-    /// Writes `Wayfare.conf` (WireGuard names the tunnel after the file) and returns its URL.
+    /// Writes `wayfare.conf` (WireGuard names the tunnel after the file) and returns its URL.
     static func writeFile() throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("wireguard", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -40,6 +40,7 @@ enum WireGuardConfig {
         return url
     }
 
+    static let instructions = "Tap Add to WireGuard and pick WireGuard in the share sheet. If WireGuard isn't listed, tap Save as file, then in WireGuard tap + › Create from file or archive. Then turn the wayfare tunnel on in WireGuard or in Settings › VPN. Only 10.7.0.1 goes through it; your other traffic is untouched."
+
     static let appStoreURL = URL(string: "https://apps.apple.com/app/wireguard/id1441195209")
-    static let openAppURL = URL(string: "wireguard://")
 }

@@ -1,6 +1,6 @@
 name: Wayfare
 options:
-  bundleIdPrefix: com.example
+  bundleIdPrefix: dev.nethrice
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -8,7 +8,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
 packages:
@@ -28,7 +28,8 @@ targets:
     info:
       path: Wayfare/Resources/Info.plist
       properties:
-        CFBundleDisplayName: Wayfare
+        CFBundleDisplayName: wayfare
+        CFBundleName: wayfare
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -38,21 +39,15 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         LSSupportsOpeningDocumentsInPlace: false
         UIFileSharingEnabled: true
-        NSLocationWhenInUseUsageDescription: "Wayfare shows your real position on the map and keeps running while a simulated location is active."
-        NSLocationAlwaysAndWhenInUseUsageDescription: "While a simulated location or trip is running, Wayfare uses background location so iOS keeps it alive. Wayfare never sends your location anywhere."
-        NSLocalNetworkUsageDescription: "Wayfare talks to your iPhone's developer services through the local WireGuard tunnel to set the simulated location."
+        NSLocationWhenInUseUsageDescription: "wayfare shows your real position on the map and keeps running while a simulated location is active."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "While a simulated location or trip is running, wayfare uses background location so iOS keeps it alive. wayfare never sends your location anywhere."
+        NSLocalNetworkUsageDescription: "wayfare talks to your iPhone's developer services through the local WireGuard tunnel to set the simulated location."
         NSBonjourServices: ["_remotepairing._tcp"]
         UIBackgroundModes: [location, audio]
-        LSApplicationQueriesSchemes: [sidestore, wireguard]
+        LSApplicationQueriesSchemes: [sidestore]
         CFBundleURLTypes:
-          - CFBundleURLName: com.example.wayfare
+          - CFBundleURLName: dev.nethrice.wayfare
             CFBundleURLSchemes: [wayfare]
-        UTExportedTypeDeclarations:
-          - UTTypeIdentifier: com.example.wayfare.wireguard-config
-            UTTypeDescription: WireGuard configuration
-            UTTypeConformsTo: [public.plain-text]
-            UTTypeTagSpecification:
-              public.filename-extension: [conf]
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: com.apple.mobiledevice.pairing
             UTTypeDescription: Pairing file
@@ -64,13 +59,9 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [com.apple.mobiledevice.pairing, com.apple.property-list]
-          - CFBundleTypeName: WireGuard configuration
-            CFBundleTypeRole: Editor
-            LSHandlerRank: Alternate
-            LSItemContentTypes: [com.example.wayfare.wireguard-config]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.wayfare
+        PRODUCT_BUNDLE_IDENTIFIER: dev.nethrice.wayfare
         PRODUCT_NAME: Wayfare
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

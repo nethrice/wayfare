@@ -31,14 +31,6 @@ struct ConnectionSheet: View {
                         Label(connection.isConnecting ? "Connecting…" : "Retry connection", systemImage: "arrow.clockwise")
                     }
                     .disabled(connection.isConnecting)
-
-                    if case .failed = connection.status(.tunnel) {
-                        if let url = WireGuardConfig.openAppURL {
-                            Link(destination: url) {
-                                Label("Open WireGuard", systemImage: "arrow.up.forward.app")
-                            }
-                        }
-                    }
                 }
 
                 Section("WireGuard tunnel") {
@@ -123,30 +115,16 @@ struct StageRow: View {
     }
 }
 
+/// Rows for the connection sheet: add to WireGuard, save to Files, copy, App Store.
 struct WireGuardActions: View {
-    @Environment(AppModel.self) private var model
     @State private var copied = false
-    @State private var saveURL: URL?
-    @State private var exporting = false
 
     var body: some View {
-        if let url = try? WireGuardConfig.writeFile() {
-            ShareLink(item: url, preview: SharePreview("Wayfare tunnel", image: Image(systemName: "network.badge.shield.half.filled"))) {
-                Label("Add tunnel to WireGuard", systemImage: "plus.circle.fill")
-            }
-            .simultaneousGesture(TapGesture().onEnded { model.settings.tunnelAdded = true })
-            Button {
-                saveURL = url
-                exporting = true
-            } label: {
-                Label("Save to Files", systemImage: "folder")
-            }
-            .fileMover(isPresented: $exporting, file: saveURL) { _ in }
-        }
+        WireGuardShareButton { Label("Add tunnel to WireGuard", systemImage: "plus.circle.fill") }
+        WireGuardSaveButton { Label("Save config to Files", systemImage: "folder") }
         Button {
             UIPasteboard.general.string = WireGuardConfig.text
             copied = true
-            model.settings.tunnelAdded = true
         } label: {
             Label(copied ? "Copied" : "Copy configuration", systemImage: copied ? "checkmark" : "doc.on.doc")
         }
@@ -155,9 +133,56 @@ struct WireGuardActions: View {
                 Label("Get WireGuard on the App Store", systemImage: "bag")
             }
         }
-        Text("In the share sheet choose WireGuard, then allow the VPN configuration. Turn the Wayfare tunnel on in WireGuard or in Settings › VPN. Only 10.7.0.1 goes through it; your other traffic is untouched.")
+        Text(WireGuardConfig.instructions)
             .font(.footnote)
             .foregroundStyle(.secondary)
+    }
+}
+
+/// Two side-by-side glass buttons for cards (main sheet and setup checklist).
+struct WireGuardCardButtons: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            WireGuardShareButton {
+                Label("Add to WireGuard", systemImage: "plus.circle.fill")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.glassProminent)
+            WireGuardSaveButton {
+                Label("Save as file", systemImage: "folder")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.glass)
+        }
+        .font(.subheadline.weight(.semibold))
+    }
+}
+
+/// Shares `wayfare.conf`; pick WireGuard in the share sheet to import it.
+struct WireGuardShareButton<Content: View>: View {
+    @ViewBuilder var label: () -> Content
+
+    var body: some View {
+        if let url = try? WireGuardConfig.writeFile() {
+            ShareLink(item: url, preview: SharePreview("wayfare tunnel", image: Image(systemName: "network.badge.shield.half.filled")), label: label)
+        }
+    }
+}
+
+/// Saves `wayfare.conf` to Files, for importing from inside the WireGuard app (+ › Create from file).
+struct WireGuardSaveButton<Content: View>: View {
+    @ViewBuilder var label: () -> Content
+    @State private var fileURL: URL?
+    @State private var exporting = false
+
+    var body: some View {
+        Button {
+            fileURL = try? WireGuardConfig.writeFile()
+            exporting = fileURL != nil
+        } label: {
+            label()
+        }
+        .fileMover(isPresented: $exporting, file: fileURL) { _ in }
     }
 }
 

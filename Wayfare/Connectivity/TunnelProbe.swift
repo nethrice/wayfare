@@ -54,7 +54,7 @@ enum TunnelProbe {
 
 /// One-shot loopback probe; all state lives on its private queue.
 private final class LoopbackProbe: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "com.example.wayfare.probe")
+    private let queue = DispatchQueue(label: "dev.nethrice.wayfare.probe")
     private let nonce = Data(UUID().uuidString.utf8)
     private let timeout: TimeInterval
     private var finish: ((Bool) -> Void)?

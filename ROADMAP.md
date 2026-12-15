@@ -3,7 +3,7 @@
 Planned or deferred, with the reason.
 
 ## Should (deferred from v1 for time)
-- **On-device pairing on iOS 27.** `tunnel_create_rppairing` can run pair-setup with a PIN callback; StikDebug's flow needs a Local Network prompt, a code shown on screen and as a notification, and a guide to Settings › Developer Mode › "Pair with Wayfare". Until then, use SideStore or import a file.
+- **On-device pairing on iOS 27.** `tunnel_create_rppairing` can run pair-setup with a PIN callback; StikDebug's flow needs a Local Network prompt, a code shown on screen and as a notification, and a guide to Settings › Developer Mode › "Pair with wayfare". Until then, use SideStore or import a file.
 - **Joystick mode** on the same motion pipeline: a virtual stick that feeds heading and speed into `MotionSimulator`.
 - **GPX import and export in the UI.** The parser and exporter are already in WayfareCore and tested.
 - **Repeat count**, and **drawing a custom route by tapping the map**. Long-press in planning mode already adds waypoints.

@@ -28,7 +28,7 @@ import idevice
 actor IDeviceBridge {
     static let lockdownPort: UInt16 = 62078
 
-    private let queue = DispatchSerialQueue(label: "com.example.wayfare.ffi", qos: .userInitiated)
+    private let queue = DispatchSerialQueue(label: "dev.nethrice.wayfare.ffi", qos: .userInitiated)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     private var provider: OpaquePointer?

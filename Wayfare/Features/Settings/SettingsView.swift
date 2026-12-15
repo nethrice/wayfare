@@ -32,7 +32,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Background")
                 } footer: {
-                    Text("Plays silence while simulating so iOS is less likely to suspend Wayfare. Uses a little more battery. Background location stays on either way while a simulation runs.")
+                    Text("Plays silence while simulating so iOS is less likely to suspend wayfare. Uses a little more battery. Background location stays on either way while a simulation runs.")
                 }
                 Section {
                     TextField("Automatic", text: $settings.portOverrideText)
@@ -74,7 +74,7 @@ struct LogsView: View {
     var body: some View {
         List {
             if lines.isEmpty {
-                MessageView(systemImage: "text.alignleft", title: "No log lines yet", message: "Logs appear here as Wayfare connects and simulates.")
+                MessageView(systemImage: "text.alignleft", title: "No log lines yet", message: "Logs appear here as wayfare connects and simulates.")
             }
             ForEach(Array(lines.enumerated().reversed()), id: \.offset) { _, line in
                 Text(line)
@@ -96,11 +96,11 @@ struct LogsView: View {
 
 struct LicensesView: View {
     private let entries: [(String, String, String)] = [
-        ("Wayfare", "AGPL-3.0", "Copyright the Wayfare contributors. Source: github.com/nethrice/wayfare. You may redistribute and modify it under the GNU Affero General Public License v3."),
+        ("wayfare", "AGPL-3.0", "Copyright the wayfare contributors. Source: github.com/nethrice/wayfare. You may redistribute and modify it under the GNU Affero General Public License v3."),
         ("em_proxy (SideStore)", "AGPL-3.0", "Userspace WireGuard loopback proxy by Jackson Coxson and SideStore contributors. github.com/SideStore/em_proxy"),
         ("boringtun (Cloudflare)", "BSD-3-Clause", "Userspace WireGuard implementation used inside em_proxy. Copyright (c) 2019 Cloudflare, Inc."),
         ("idevice", "MIT", "Copyright 2026 Jackson Coxson. Rust library for Apple device services. github.com/jkcoxson/idevice"),
-        ("StikDebug", "AGPL-3.0", "Wayfare's connection sequence, DDI source and pairing handling follow StikDebug by Stephen and contributors. The prebuilt idevice library is taken from StikDebug's repository. github.com/StephenDev0/StikDebug"),
+        ("StikDebug", "AGPL-3.0", "wayfare's connection sequence, DDI source and pairing handling follow StikDebug by Stephen and contributors. The prebuilt idevice library is taken from StikDebug's repository. github.com/StephenDev0/StikDebug"),
         ("Developer Disk Images", "Apple", "Downloaded at runtime from github.com/doronz88/DeveloperDiskImage; not bundled."),
     ]
 
