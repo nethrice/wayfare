@@ -10,6 +10,9 @@ struct LibraryView: View {
     @Query(sort: \SavedRoute.createdAt, order: .reverse) private var routes: [SavedRoute]
     @Query(sort: \RecentLocation.usedAt, order: .reverse) private var recents: [RecentLocation]
     @State private var tab = 0
+    @State private var renamingPlace: SavedPlace?
+    @State private var renamingRoute: SavedRoute?
+    @State private var routeName = ""
 
     var body: some View {
         NavigationStack {
@@ -21,6 +24,13 @@ struct LibraryView: View {
                     }
                     ForEach(places) { place in
                         row(place.name, place.coordinate, "star.fill")
+                            .contextMenu {
+                                Button("Rename", systemImage: "pencil") { renamingPlace = place }
+                                Button("Delete", systemImage: "trash", role: .destructive) {
+                                    context.delete(place)
+                                    try? context.save()
+                                }
+                            }
                     }
                     .onDelete { offsets in
                         offsets.map { places[$0] }.forEach(context.delete)
@@ -45,6 +55,16 @@ struct LibraryView: View {
                             .frame(minHeight: 44)
                         }
                         .tint(.primary)
+                        .contextMenu {
+                            Button("Rename", systemImage: "pencil") {
+                                routeName = route.name
+                                renamingRoute = route
+                            }
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                context.delete(route)
+                                try? context.save()
+                            }
+                        }
                     }
                     .onDelete { offsets in
                         offsets.map { routes[$0] }.forEach(context.delete)
@@ -72,6 +92,13 @@ struct LibraryView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
                 .padding(.bottom, 6)
+            }
+            .placeRenamer($renamingPlace)
+            .namePrompt("Rename route", message: "Choose a name for this saved route.",
+                        isPresented: Binding(get: { renamingRoute != nil }, set: { if !$0 { renamingRoute = nil } }),
+                        name: $routeName) { name in
+                renamingRoute?.name = name
+                try? context.save()
             }
             .navigationTitle("Library")
             .navigationBarTitleDisplayMode(.inline)

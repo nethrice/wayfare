@@ -98,3 +98,57 @@ extension ConnectionSummary {
 func formatCoordinate(_ c: (latitude: Double, longitude: Double)) -> String {
     String(format: "%.6f, %.6f", c.latitude, c.longitude)
 }
+
+/// An alert with a text field for naming or renaming a saved item.
+struct NamePromptModifier: ViewModifier {
+    let title: String
+    let message: String
+    @Binding var isPresented: Bool
+    @Binding var name: String
+    let confirmTitle: String
+    let onConfirm: (String) -> Void
+
+    func body(content: Content) -> some View {
+        content.alert(title, isPresented: $isPresented) {
+            TextField("Name", text: $name)
+                .textInputAutocapitalization(.words)
+            Button(confirmTitle) {
+                let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { onConfirm(trimmed) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(message)
+        }
+    }
+}
+
+extension View {
+    func namePrompt(_ title: String, message: String, isPresented: Binding<Bool>, name: Binding<String>,
+                    confirmTitle: String = "Save", onConfirm: @escaping (String) -> Void) -> some View {
+        modifier(NamePromptModifier(title: title, message: message, isPresented: isPresented, name: name,
+                                    confirmTitle: confirmTitle, onConfirm: onConfirm))
+    }
+}
+
+/// State for renaming a saved place from a long-press menu.
+struct PlaceRenamer: ViewModifier {
+    @Binding var place: SavedPlace?
+    @State private var name = ""
+    @Environment(\.modelContext) private var context
+
+    func body(content: Content) -> some View {
+        content
+            .namePrompt("Rename place", message: "Choose a name for this saved place.",
+                        isPresented: Binding(get: { place != nil }, set: { if !$0 { place = nil } }),
+                        name: $name) { newName in
+                place?.name = newName
+                try? context.save()
+            }
+            .onChange(of: place?.id) { name = place?.name ?? "" }
+    }
+}
+
+extension View {
+    func placeRenamer(_ place: Binding<SavedPlace?>) -> some View { modifier(PlaceRenamer(place: place)) }
+}

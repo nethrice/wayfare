@@ -52,6 +52,8 @@ struct IdleSheetView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \RecentLocation.usedAt, order: .reverse) private var recents: [RecentLocation]
     @Query(sort: \SavedPlace.createdAt, order: .reverse) private var saved: [SavedPlace]
+    @Environment(\.modelContext) private var context
+    @State private var renaming: SavedPlace?
 
     var body: some View {
         ScrollView {
@@ -63,8 +65,8 @@ struct IdleSheetView: View {
                         tunnelCard
                     }
                 }
-                section("Saved", items: saved.prefix(8).map { ($0.name, $0.coordinate, "star.fill") })
-                section("Recent", items: recents.prefix(10).map { ($0.name, $0.coordinate, "clock") })
+                section("Saved", items: saved.prefix(8).map { ($0.name, $0.coordinate, "star.fill", $0) })
+                section("Recent", items: recents.prefix(10).map { ($0.name, $0.coordinate, "clock", nil) })
                 if saved.isEmpty && recents.isEmpty {
                     MessageView(systemImage: "hand.tap", title: "Drop a pin to begin",
                                 message: "Touch and hold anywhere on the map, or search for a place. Then tap Teleport or Start trip.")
@@ -75,6 +77,7 @@ struct IdleSheetView: View {
             .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .placeRenamer($renaming)
     }
 
     private var header: some View {
@@ -138,7 +141,7 @@ struct IdleSheetView: View {
     }
 
     @ViewBuilder
-    private func section(_ title: String, items: [(String, Coordinate, String)]) -> some View {
+    private func section(_ title: String, items: [(String, Coordinate, String, SavedPlace?)]) -> some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text(title).font(.headline)
@@ -163,6 +166,15 @@ struct IdleSheetView: View {
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        if let place = item.3 {
+                            Button("Rename", systemImage: "pencil") { renaming = place }
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                context.delete(place)
+                                try? context.save()
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -243,6 +255,16 @@ struct PlaceCard: View {
     @Environment(\.modelContext) private var context
     let namespace: Namespace.ID
     @State private var copied = false
+    @Query private var savedPlaces: [SavedPlace]
+    @State private var naming = false
+    @State private var draftName = ""
+    @State private var renaming: SavedPlace?
+    @State private var savedCount = 0
+
+    /// The saved place at this pin, if any (within 15 m).
+    private func existing(_ pin: PinSelection) -> SavedPlace? {
+        savedPlaces.first { Geodesy.distance($0.coordinate, pin.coordinate) < 15 }
+    }
 
     var body: some View {
         if let pin = model.selectedPin {
@@ -310,18 +332,33 @@ struct PlaceCard: View {
                         .buttonStyle(.glass)
                     }
 
+                    let saved = existing(pin)
                     Button {
-                        context.insert(SavedPlace(name: pin.name ?? "Saved place", coordinate: pin.coordinate))
-                        try? context.save()
-                        model.alertMessage = nil
+                        if let saved {
+                            renaming = saved
+                        } else {
+                            draftName = pin.name ?? "Saved place"
+                            naming = true
+                        }
                     } label: {
-                        Label("Save place", systemImage: "star")
+                        Label(saved.map { "Saved as \($0.name)" } ?? "Save place", systemImage: saved == nil ? "star" : "star.fill")
+                            .lineLimit(1)
+                            .contentTransition(.symbolEffect(.replace))
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.glass)
+                    .tint(saved == nil ? nil : .yellow)
+                    .accessibilityHint(saved == nil ? "Saves this place with a name you choose" : "Already saved. Tap to rename.")
+                    .placeRenamer($renaming)
                 }
                 .padding(20)
             }
+            .namePrompt("Save place", message: "Choose a name for this place.", isPresented: $naming, name: $draftName) { name in
+                context.insert(SavedPlace(name: name, coordinate: pin.coordinate))
+                try? context.save()
+                savedCount += 1
+            }
+            .sensoryFeedback(.success, trigger: savedCount)
             .onChange(of: pin.id) { copied = false }
         }
     }
