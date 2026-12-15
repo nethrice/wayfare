@@ -58,7 +58,7 @@ struct DeviceLocationBackend: LocationBackend {
             Log.device.info("RemotePairing port \(port) (\(source))")
             let refreshed = try await bridge.connect(pairing: pairing, remotePairingPort: port)
             if let refreshed, refreshed != pairing.data, PairingFile.detect(refreshed) == .remotePairing {
-                try? PairingStore.save(refreshed)
+                _ = try? PairingStore.save(refreshed)
             }
             return "Remote pairing, port \(port) (\(source))"
         case .lockdown:
