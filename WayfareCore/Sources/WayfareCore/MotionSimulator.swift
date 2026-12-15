@@ -105,6 +105,9 @@ public struct MotionSimulator: Sendable {
     private var offsetNorth: Double = 0
     private let seed: UInt64
 
+    /// Upper bound for any curve-derived speed limit, in m/s.
+    static let speedCeiling = 150.0
+
     public var totalDistance: Double { points.last?.distance ?? 0 }
 
     public init(plan: TripPlan, seed: UInt64, cruiseSpeed: Double? = nil) {
@@ -296,7 +299,9 @@ public struct MotionSimulator: Sendable {
             return
         }
         let profile = plan.profile
-        curveCap = points.map { sqrt(profile.maxLateralAcceleration * max(2, $0.curvatureRadius)) }
+        // Finite ceiling (150 m/s): straight segments have infinite radius, and ∞ − ∞ in
+        // interpolation would produce NaN and silently disable braking.
+        curveCap = points.map { min(Self.speedCeiling, sqrt(profile.maxLateralAcceleration * max(2, min($0.curvatureRadius, 1_000_000)))) }
         // Backward pass: braking-feasible curve limit.
         var lim = curveCap
         for i in stride(from: lim.count - 2, through: 0, by: -1) {
