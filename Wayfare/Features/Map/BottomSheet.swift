@@ -1,0 +1,312 @@
+import SwiftData
+import SwiftUI
+import UIKit
+import WayfareCore
+
+/// The persistent bottom sheet. Its content follows context: idle, search, pin, planning, trip.
+struct BottomSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var glass
+
+    var body: some View {
+        @Bindable var model = model
+        GlassEffectContainer(spacing: 12) {
+            Group {
+                switch model.sheetContext {
+                case .idle: IdleSheetView()
+                case .searching: SearchResultsView()
+                case .pin: PlaceCard(namespace: glass)
+                case .planning: RoutePlannerView()
+                case .trip: TripHUDView(namespace: glass)
+                }
+            }
+            .transition(.opacity)
+        }
+        .animation(reduceMotion ? nil : .spring(duration: 0.35), value: model.sheetContext)
+        .sheet(item: $model.activeSheet) { sheet in
+            switch sheet {
+            case .connection: ConnectionSheet().environment(model)
+            case .library: LibraryView().environment(model)
+            case .settings: SettingsView().environment(model)
+            case .onboarding: OnboardingView().environment(model).interactiveDismissDisabled()
+            }
+        }
+        .alert("Import pairing file?", isPresented: Binding(get: { model.pendingPairingData != nil }, set: { if !$0 { model.pendingPairingData = nil } })) {
+            Button("Import") { model.confirmPendingPairing() }
+            Button("Cancel", role: .cancel) { model.pendingPairingData = nil }
+        } message: {
+            Text("Another app sent Wayfare a pairing file. It lets Wayfare control developer services on this iPhone. Import it only if you asked for it.")
+        }
+        .alert("Something went wrong", isPresented: Binding(get: { model.alertMessage != nil }, set: { if !$0 { model.alertMessage = nil } })) {
+            Button("OK", role: .cancel) { model.alertMessage = nil }
+        } message: {
+            Text(model.alertMessage ?? "")
+        }
+    }
+}
+
+// MARK: Idle
+
+struct IdleSheetView: View {
+    @Environment(AppModel.self) private var model
+    @Query(sort: \RecentLocation.usedAt, order: .reverse) private var recents: [RecentLocation]
+    @Query(sort: \SavedPlace.createdAt, order: .reverse) private var saved: [SavedPlace]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                if !model.connection.isReady && !model.isDemo {
+                    connectionHint
+                }
+                section("Saved", items: saved.prefix(8).map { ($0.name, $0.coordinate, "star.fill") })
+                section("Recent", items: recents.prefix(10).map { ($0.name, $0.coordinate, "clock") })
+                if saved.isEmpty && recents.isEmpty {
+                    MessageView(systemImage: "hand.tap", title: "Drop a pin to begin",
+                                message: "Touch and hold anywhere on the map, or search for a place. Then tap Teleport or Start trip.")
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 24)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var header: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Wayfare").font(.title2.bold())
+                Text(model.isSimulating ? "Holding a simulated location" : "Long-press the map to pick a place")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button {
+                model.activeSheet = .settings
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.glass)
+            .accessibilityLabel("Settings")
+        }
+    }
+
+    private var connectionHint: some View {
+        Button {
+            model.activeSheet = .connection
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: model.connection.summary.symbol)
+                    .foregroundStyle(model.connection.summary.color)
+                    .font(.title3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.connection.summary.title).font(.headline)
+                    Text(model.connection.lastError ?? "Connecting to this iPhone's developer services…")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+            }
+            .padding(14)
+            .contentShape(.rect(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
+        .accessibilityHint("Opens connection details")
+    }
+
+    @ViewBuilder
+    private func section(_ title: String, items: [(String, Coordinate, String)]) -> some View {
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(.headline)
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    Button {
+                        model.select(item.1, name: item.0)
+                        model.focus(item.1)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: item.2)
+                                .foregroundStyle(.tint)
+                                .frame(width: 28)
+                            VStack(alignment: .leading) {
+                                Text(item.0).lineLimit(1)
+                                Text(formatCoordinate((item.1.latitude, item.1.longitude)))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
+// MARK: Search
+
+struct SearchResultsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let search = model.search
+        List {
+            if let parsed = search.parsed {
+                Button {
+                    pick(parsed.coordinate, parsed.label)
+                } label: {
+                    Label {
+                        VStack(alignment: .leading) {
+                            Text(parsed.label ?? "Go to coordinates")
+                            Text(formatCoordinate((parsed.coordinate.latitude, parsed.coordinate.longitude)))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "scope")
+                    }
+                }
+            } else if let error = search.errorMessage {
+                MessageView(systemImage: "wifi.exclamationmark", title: "Search unavailable", message: error)
+                    .listRowBackground(Color.clear)
+            } else if search.isSearching && search.completions.isEmpty {
+                HStack {
+                    ProgressView()
+                    Text("Searching…").foregroundStyle(.secondary)
+                }
+                .listRowBackground(Color.clear)
+            } else if search.completions.isEmpty {
+                MessageView(systemImage: "magnifyingglass", title: "No results",
+                            message: "Try another name, paste coordinates like 37.3349, -122.0090, or paste an Apple Maps or Google Maps link.")
+                    .listRowBackground(Color.clear)
+            } else {
+                ForEach(search.completions) { item in
+                    Button {
+                        Task {
+                            if let result = await search.resolve(item) { pick(result.0, result.1) }
+                        }
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(item.title)
+                            if !item.subtitle.isEmpty {
+                                Text(item.subtitle).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(minHeight: 44, alignment: .leading)
+                    }
+                    .tint(.primary)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+    }
+
+    private func pick(_ c: Coordinate, _ name: String?) {
+        model.search.query = ""
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        model.select(c, name: name)
+        model.focus(c)
+    }
+}
+
+// MARK: Place card
+
+struct PlaceCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.modelContext) private var context
+    let namespace: Namespace.ID
+    @State private var copied = false
+
+    var body: some View {
+        if let pin = model.selectedPin {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if pin.isResolving && pin.name == nil {
+                                Text("Dropped pin").font(.title2.bold()).redacted(reason: .placeholder)
+                            } else {
+                                Text(pin.name ?? "Dropped pin").font(.title2.bold()).lineLimit(2)
+                            }
+                            if let address = pin.address {
+                                Text(address).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        Button {
+                            model.selectedPin = nil
+                            model.sheetDetent = .height(120)
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.headline)
+                                .frame(width: 36, height: 36)
+                        }
+                        .buttonStyle(.glass)
+                        .accessibilityLabel("Close place card")
+                    }
+
+                    Button {
+                        UIPasteboard.general.string = formatCoordinate((pin.coordinate.latitude, pin.coordinate.longitude))
+                        copied = true
+                    } label: {
+                        Label(copied ? "Copied" : formatCoordinate((pin.coordinate.latitude, pin.coordinate.longitude)),
+                              systemImage: copied ? "checkmark" : "doc.on.doc")
+                            .font(.callout.monospacedDigit())
+                            .contentTransition(.symbolEffect(.replace))
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHint("Copies the coordinates")
+                    .sensoryFeedback(.selection, trigger: copied)
+
+                    HStack(spacing: 10) {
+                        Button {
+                            model.teleport(to: pin.coordinate, name: pin.name ?? "Dropped pin")
+                            model.selectedPin = nil
+                        } label: {
+                            Label("Teleport", systemImage: "location.fill")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .glassEffectID("primary", in: namespace)
+                        .accessibilityHint("Sets this iPhone's location here")
+
+                        Button {
+                            model.beginPlanning(to: RouteStop(name: pin.name ?? "Dropped pin", coordinate: pin.coordinate))
+                        } label: {
+                            Label("Start trip", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.glass)
+                    }
+
+                    Button {
+                        context.insert(SavedPlace(name: pin.name ?? "Saved place", coordinate: pin.coordinate))
+                        try? context.save()
+                        model.alertMessage = nil
+                    } label: {
+                        Label("Save place", systemImage: "star")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.glass)
+                }
+                .padding(20)
+            }
+            .onChange(of: pin.id) { copied = false }
+        }
+    }
+}
