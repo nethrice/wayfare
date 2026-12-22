@@ -10,6 +10,7 @@ final class BackgroundKeeper: NSObject, CLLocationManagerDelegate {
     private var audioEngine: AVAudioEngine?
     private var audioPlayer: AVAudioPlayerNode?
     private(set) var isActive = false
+    private var showIndicator = true
     var onAuthorizationChange: ((CLAuthorizationStatus) -> Void)?
 
     override init() {
@@ -30,13 +31,16 @@ final class BackgroundKeeper: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    func start(extraAudio: Bool) {
+    /// - Parameter showIndicator: show iOS's location indicator (Dynamic Island or status bar) in the
+    ///   background. iOS only lets apps hide it with "Always" permission.
+    func start(extraAudio: Bool, showIndicator: Bool) {
+        self.showIndicator = showIndicator
+        manager.showsBackgroundLocationIndicator = showIndicator
         if !isActive {
             isActive = true
             requestAuthorization()
             if manager.authorizationStatus == .authorizedAlways || manager.authorizationStatus == .authorizedWhenInUse {
                 manager.allowsBackgroundLocationUpdates = true
-                manager.showsBackgroundLocationIndicator = true
             }
             manager.startUpdatingLocation()
             Log.app.info("Background keeper started")
@@ -91,7 +95,7 @@ final class BackgroundKeeper: NSObject, CLLocationManagerDelegate {
         Task { @MainActor in
             if self.isActive, status == .authorizedAlways || status == .authorizedWhenInUse {
                 self.manager.allowsBackgroundLocationUpdates = true
-                self.manager.showsBackgroundLocationIndicator = true
+                self.manager.showsBackgroundLocationIndicator = self.showIndicator
             }
             if status == .authorizedWhenInUse, self.isActive { self.manager.requestAlwaysAuthorization() }
             self.onAuthorizationChange?(status)

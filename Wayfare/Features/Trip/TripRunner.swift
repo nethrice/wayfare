@@ -21,15 +21,19 @@ final class TripRunner {
     @ObservationIgnored var onPosition: ((Coordinate) -> Void)?
     @ObservationIgnored var onFinish: ((Coordinate) -> Void)?
 
-    /// Index into `route` dividing traveled (dimmed) from remaining (vivid).
-    var traveledSplit: Int {
-        guard let state, route.count > 1, state.totalDistance > 0 else { return 0 }
+    /// `route` divided into the traveled (dimmed) and remaining (vivid) part of the current lap.
+    var routeParts: (traveled: [Coordinate], remaining: [Coordinate]) {
+        guard let state, route.count > 1, state.totalDistance > 0 else { return ([], route) }
+        // On the way back the distance counts from the other end of the route.
+        let target = state.isReturning ? state.totalDistance - state.traveledDistance : state.traveledDistance
+        var split = route.count - 1
         var d = 0.0
         for i in 1..<route.count {
             d += Geodesy.distance(route[i - 1], route[i])
-            if d >= state.traveledDistance { return i }
+            if d >= target { split = i; break }
         }
-        return route.count - 1
+        let head = Array(route[...split]), tail = Array(route[split...])
+        return state.isReturning ? (tail, head) : (head, tail)
     }
 
     func start(option: RouteOption, mode: TravelMode, speedKmh: Double, style: SpeedStyle, naturalStops: Bool, loop: Bool, idleDrift: Bool, title: String) {

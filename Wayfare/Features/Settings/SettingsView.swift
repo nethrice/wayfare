@@ -29,10 +29,12 @@ struct SettingsView: View {
                 Section {
                     Toggle("Extra keep-alive", isOn: $settings.extraKeepAlive)
                         .onChange(of: settings.extraKeepAlive) { model.connection.updateKeeperSettings() }
+                    Toggle("Show in Dynamic Island", isOn: $settings.showLocationIndicator)
+                        .onChange(of: settings.showLocationIndicator) { model.connection.updateKeeperSettings() }
                 } header: {
                     Text("Background")
                 } footer: {
-                    Text("Plays silence while simulating so iOS is less likely to suspend wayfare. Uses a little more battery. Background location stays on either way while a simulation runs.")
+                    Text("Extra keep-alive plays silence while simulating so iOS is less likely to suspend wayfare. Uses a little more battery. Background location stays on either way while a simulation runs.\n\nTurn off Show in Dynamic Island to hide the location indicator while wayfare is in the background. iOS only allows this if location access is set to Always in Settings › Apps › wayfare › Location.")
                 }
                 Section {
                     TextField("Automatic", text: $settings.portOverrideText)

@@ -1,6 +1,13 @@
 import Foundation
 import WayfareCore
 
+struct BackendConnection: Sendable {
+    /// Short human description (e.g. "Remote pairing, port 49152").
+    var description: String
+    /// New pairing bytes if the device refreshed the file while connecting.
+    var refreshedPairing: Data?
+}
+
 /// Everything the connection manager needs from "the thing that sets the location".
 /// `DeviceLocationBackend` talks to the real iPhone; `MockLocationBackend` is used in the
 /// Simulator, SwiftUI previews and with the `-demo` launch argument.
@@ -8,8 +15,8 @@ protocol LocationBackend: Sendable {
     var isMock: Bool { get }
     func startProxy() async throws
     func probeTunnel() async -> TunnelProbe.Result
-    /// Opens the device tunnel. Returns a short human description (e.g. "RPPairing via port 49152").
-    func connect(pairing: PairingFile, portOverride: UInt16?) async throws -> String
+    /// Opens the device tunnel.
+    func connect(pairing: PairingFile, portOverride: UInt16?) async throws -> BackendConnection
     func isDDIMounted() async throws -> Bool
     func mountDDI(progress: @escaping @Sendable (Double, String) -> Void) async throws
     func openLocationChannel() async throws
@@ -23,9 +30,9 @@ struct MockLocationBackend: LocationBackend {
     var isMock: Bool { true }
     func startProxy() async throws {}
     func probeTunnel() async -> TunnelProbe.Result { .reachable }
-    func connect(pairing: PairingFile, portOverride: UInt16?) async throws -> String {
+    func connect(pairing: PairingFile, portOverride: UInt16?) async throws -> BackendConnection {
         try await Task.sleep(for: .milliseconds(300))
-        return "Demo device"
+        return BackendConnection(description: "Demo device")
     }
     func isDDIMounted() async throws -> Bool { true }
     func mountDDI(progress: @escaping @Sendable (Double, String) -> Void) async throws { progress(1, "Demo") }
@@ -51,19 +58,17 @@ struct DeviceLocationBackend: LocationBackend {
         await TunnelProbe.check()
     }
 
-    func connect(pairing: PairingFile, portOverride: UInt16?) async throws -> String {
+    func connect(pairing: PairingFile, portOverride: UInt16?) async throws -> BackendConnection {
         switch pairing.kind {
         case .remotePairing:
             let (port, source) = await RemotePairingPortResolver.resolve(override: portOverride)
             Log.device.info("RemotePairing port \(port) (\(source))")
             let refreshed = try await bridge.connect(pairing: pairing, remotePairingPort: port)
-            if let refreshed, refreshed != pairing.data, PairingFile.detect(refreshed) == .remotePairing {
-                _ = try? PairingStore.save(refreshed)
-            }
-            return "Remote pairing, port \(port) (\(source))"
+            let isNew = refreshed.map { $0 != pairing.data && PairingFile.detect($0) == .remotePairing } ?? false
+            return BackendConnection(description: "Remote pairing, port \(port) (\(source))", refreshedPairing: isNew ? refreshed : nil)
         case .lockdown:
             _ = try await bridge.connect(pairing: pairing, remotePairingPort: 0)
-            return "Lockdown pairing via CoreDeviceProxy"
+            return BackendConnection(description: "Lockdown pairing via CoreDeviceProxy")
         }
     }
 

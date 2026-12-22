@@ -90,7 +90,7 @@ final class ConnectionManager {
     @ObservationIgnored private var sending = false
     @ObservationIgnored private var pendingCoordinate: Coordinate?
 
-    var settings: () -> (extraAudio: Bool, portOverride: UInt16?) = { (false, nil) }
+    var settings: () -> (extraAudio: Bool, showIndicator: Bool, portOverride: UInt16?) = { (false, true, nil) }
 
     init(backend: any LocationBackend, demo: Bool) {
         self.backend = backend
@@ -166,9 +166,14 @@ final class ConnectionManager {
 
         set(.device, .working("Opening device tunnel"))
         do {
-            let description = try await backend.connect(pairing: pairing, portOverride: settings().portOverride)
-            deviceDescription = description
-            set(.device, .ok(description))
+            let connection = try await backend.connect(pairing: pairing, portOverride: settings().portOverride)
+            deviceDescription = connection.description
+            set(.device, .ok(connection.description))
+            // Keep using the refreshed file, unless the user imported or removed one in the meantime.
+            if let refreshed = connection.refreshedPairing, self.pairing == pairing {
+                self.pairing = PairingFile(kind: pairing.kind, data: refreshed, importedAt: pairing.importedAt)
+                _ = try? PairingStore.save(refreshed)
+            }
         } catch {
             fail(.device, deviceMessage(for: error))
             return
@@ -285,7 +290,7 @@ final class ConnectionManager {
         lastCoordinate = coordinate
         if !isSimulating {
             isSimulating = true
-            keeper.start(extraAudio: settings().extraAudio)
+            startKeeper()
             startKeepAlive()
         }
         guard isReady else {
@@ -337,7 +342,12 @@ final class ConnectionManager {
     }
 
     func updateKeeperSettings() {
-        if isSimulating { keeper.start(extraAudio: settings().extraAudio) }
+        if isSimulating { startKeeper() }
+    }
+
+    private func startKeeper() {
+        let s = settings()
+        keeper.start(extraAudio: s.extraAudio, showIndicator: s.showIndicator)
     }
 
     /// Resends the last coordinate every 4 s while nothing else was sent, keeping the DVT
@@ -356,21 +366,29 @@ final class ConnectionManager {
     }
 
     /// Exponential backoff 0.5 s → 15 s; resends the last coordinate when back.
+    /// Never touches a connection that is up or that another caller is already establishing.
     func scheduleReconnect() {
         guard reconnectTask == nil else { return }
         reconnectTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
+                if self.isReady { break }
+                if self.isConnecting {
+                    try? await Task.sleep(for: .milliseconds(250))
+                    continue
+                }
                 let delay = min(15, 0.5 * pow(2, Double(self.reconnectAttempt)))
                 self.reconnectAttempt += 1
                 Log.app.notice("Reconnecting in \(String(format: "%.1f", delay)) s (attempt \(self.reconnectAttempt))")
                 try? await Task.sleep(for: .seconds(delay))
-                if Task.isCancelled { break }
-                await self.backend.disconnect()
-                await self.connect()
-                if self.isReady || !self.isSimulating { break }
+                if Task.isCancelled { return }
+                if self.isReady || self.isConnecting { continue }
+                // Its own task, so that stopping the simulation doesn't abandon the connection halfway.
+                await Task { await self.connect() }.value
+                if !self.isSimulating { break }
             }
-            self?.reconnectTask = nil
+            // Once cancelled, `reconnectTask` may already be a newer task.
+            if !Task.isCancelled { self?.reconnectTask = nil }
         }
     }
 

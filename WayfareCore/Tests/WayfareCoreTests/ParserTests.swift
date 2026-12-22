@@ -58,6 +58,27 @@ final class ParserTests: XCTestCase {
         assertCoord("https://www.google.com/maps/place/35.6586,139.7454", 35.6586, 139.7454)
     }
 
+    func testShortLinkDetection() {
+        XCTAssertEqual(MapShortLink.url(in: "https://maps.app.goo.gl/AbC123?g_st=ic")?.absoluteString, "https://maps.app.goo.gl/AbC123?g_st=ic")
+        XCTAssertEqual(MapShortLink.url(in: "Eiffel Tower\nhttp://maps.app.goo.gl/AbC123")?.absoluteString, "https://maps.app.goo.gl/AbC123")
+        XCTAssertEqual(MapShortLink.url(in: "goo.gl/maps/xyz")?.absoluteString, "https://goo.gl/maps/xyz")
+        XCTAssertEqual(MapShortLink.url(in: "https://maps.apple/p/xyz")?.absoluteString, "https://maps.apple/p/xyz")
+        XCTAssertNil(MapShortLink.url(in: "https://maps.apple.com/?ll=1,2"))
+        XCTAssertNil(MapShortLink.url(in: "https://goo.gl/other"))
+        XCTAssertNil(MapShortLink.url(in: "https://example.com/maps.app.goo.gl/x"))
+        XCTAssertNil(MapShortLink.url(in: "coffee near me"))
+    }
+
+    func testShortLinkDestinations() throws {
+        func destination(_ s: String) throws -> MapShortLink.Destination? { MapShortLink.destination(of: try XCTUnwrap(URL(string: s))) }
+        let tower = MapShortLink.Destination.location(ParsedLocation(coordinate: Coordinate(latitude: 48.5, longitude: 2.25), label: "Eiffel Tower"))
+        XCTAssertEqual(try destination("https://www.google.com/maps/place/Eiffel+Tower/@48.1,2.1,17z/data=!3d48.5!4d2.25"), tower)
+        XCTAssertEqual(try destination("https://consent.google.com/m?continue=https%3A%2F%2Fwww.google.com%2Fmaps%2Fplace%2FEiffel%2BTower%2F%4048.5%2C2.25%2C17z&gl=DE"), tower)
+        XCTAssertEqual(try destination("https://www.google.com/maps/place/Eiffel+Tower,+Paris/data=!4m2!3m1!1s0x1:0x2"), .place("Eiffel Tower, Paris"))
+        XCTAssertEqual(try destination("https://maps.google.com/?q=Eiffel+Tower,+Paris&ftid=0x1:0x2"), .place("Eiffel Tower, Paris"))
+        XCTAssertNil(try destination("https://maps.app.goo.gl/AbC123"))
+    }
+
     func testGPXRoundTrip() throws {
         let pts = [Coordinate(latitude: 1, longitude: 2), Coordinate(latitude: 1.001, longitude: 2.002), Coordinate(latitude: 1.002, longitude: 2.001)]
         let data = GPX.export(name: "Morning <loop> & more", points: pts)

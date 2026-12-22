@@ -3,7 +3,8 @@ import Foundation
 import Observation
 import WayfareCore
 
-/// Search: raw coordinates and map links are parsed locally; everything else goes to MKLocalSearchCompleter.
+/// Search: raw coordinates and full map links are parsed locally, short map links are resolved over the
+/// network, and everything else goes to MKLocalSearchCompleter.
 @MainActor
 @Observable
 final class SearchModel: NSObject, MKLocalSearchCompleterDelegate {
@@ -22,6 +23,7 @@ final class SearchModel: NSObject, MKLocalSearchCompleterDelegate {
     private(set) var isSearching = false
     private(set) var errorMessage: String?
 
+    @ObservationIgnored private var linkTask: Task<Void, Never>?
     @ObservationIgnored private let completer = MKLocalSearchCompleter()
 
     override init() {
@@ -36,6 +38,9 @@ final class SearchModel: NSObject, MKLocalSearchCompleterDelegate {
 
     private func queryChanged() {
         errorMessage = nil
+        isSearching = false
+        linkTask?.cancel()
+        linkTask = nil
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         parsed = CoordinateParser.parse(trimmed)
         if trimmed.isEmpty || parsed != nil {
@@ -44,7 +49,30 @@ final class SearchModel: NSObject, MKLocalSearchCompleterDelegate {
             return
         }
         isSearching = true
+        if let link = MapShortLink.url(in: trimmed) {
+            completions = []
+            completer.cancel()
+            completer.queryFragment = ""
+            linkTask = Task { await openShortLink(link) }
+            return
+        }
         completer.queryFragment = trimmed
+    }
+
+    private func openShortLink(_ link: URL) async {
+        let destination = await ShortLinkResolver.resolve(link)
+        guard !Task.isCancelled else { return }
+        switch destination {
+        case .location(let location):
+            parsed = location
+            isSearching = false
+        case .place(let name):
+            // No coordinates in the link: offer search results for the place instead.
+            completer.queryFragment = name
+        case nil:
+            isSearching = false
+            errorMessage = "This map link could not be opened. Check your connection, or paste the coordinates instead."
+        }
     }
 
     /// Resolves a completion into a coordinate and display name.

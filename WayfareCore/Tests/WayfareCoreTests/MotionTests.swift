@@ -179,6 +179,41 @@ final class MotionTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(sim.lap, 1)
     }
 
+    func testReturnLapOfOpenLoopIsMarkedAndHasNoInstructions() {
+        var p = plan(.drive, stops: false)
+        p.loop = true
+        var sim = MotionSimulator(plan: p, seed: 2)
+        XCTAssertFalse(sim.state().isReturning)
+        XCTAssertNotNil(sim.state().instruction)
+        while sim.lap < 1 { sim.step(dt: 1) }
+        XCTAssertTrue(sim.state().isReturning)
+        XCTAssertNil(sim.state().instruction)
+        while sim.lap < 2 { sim.step(dt: 1) }
+        XCTAssertFalse(sim.state().isReturning)
+        XCTAssertNotNil(sim.state().instruction)
+    }
+
+    func testClosedLoopNeverReturns() {
+        var p = plan(.drive, stops: false)
+        p.coordinates.append(p.coordinates[0])
+        p.loop = true
+        var sim = MotionSimulator(plan: p, seed: 2)
+        while sim.lap < 1 { sim.step(dt: 1) }
+        XCTAssertFalse(sim.state().isReturning)
+        XCTAssertNotNil(sim.state().instruction)
+    }
+
+    func testPauseBringsSpeedToZero() async {
+        let engine = SimulationEngine(plan: plan(.drive, stops: false), seed: 9)
+        let stream = await engine.start()
+        for await state in stream where state.speed > 0 { break }
+        await engine.pause()
+        await engine.resume()
+        let speed = await engine.currentState.speed
+        XCTAssertEqual(speed, 0)
+        await engine.stop()
+    }
+
     func testInstructionsAdvance() {
         var sim = MotionSimulator(plan: plan(.drive, stops: false), seed: 4)
         XCTAssertEqual(sim.state().instruction?.distance, 800)

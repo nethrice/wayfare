@@ -25,25 +25,47 @@ struct BottomSheet: View {
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.35), value: model.sheetContext)
         .sheet(item: $model.activeSheet) { sheet in
-            switch sheet {
-            case .connection: ConnectionSheet().environment(model)
-            case .library: LibraryView().environment(model)
-            case .settings: SettingsView().environment(model)
-            case .onboarding: OnboardingView().environment(model).interactiveDismissDisabled()
+            Group {
+                switch sheet {
+                case .connection: ConnectionSheet()
+                case .library: LibraryView()
+                case .settings: SettingsView()
+                case .onboarding: OnboardingView().interactiveDismissDisabled()
+                }
             }
+            .modelAlerts(enabled: true)
+            .environment(model)
         }
-        .alert("Import pairing file?", isPresented: Binding(get: { model.pendingPairingData != nil }, set: { if !$0 { model.pendingPairingData = nil } })) {
-            Button("Import") { model.confirmPendingPairing() }
-            Button("Cancel", role: .cancel) { model.pendingPairingData = nil }
-        } message: {
-            Text("Another app sent wayfare a pairing file. It lets wayfare control developer services on this iPhone. Import it only if you asked for it.")
-        }
-        .alert("Something went wrong", isPresented: Binding(get: { model.alertMessage != nil }, set: { if !$0 { model.alertMessage = nil } })) {
-            Button("OK", role: .cancel) { model.alertMessage = nil }
-        } message: {
-            Text(model.alertMessage ?? "")
-        }
+        .modelAlerts(enabled: model.activeSheet == nil)
     }
+}
+
+// MARK: Alerts
+
+/// Shows the model's pending alerts. A view that already presents a sheet can't show an alert, so this
+/// is attached to both the bottom sheet and whatever sheet is on top of it; only the top one is enabled.
+private struct ModelAlerts: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Import pairing file?", isPresented: Binding(get: { enabled && model.pendingPairingData != nil }, set: { if !$0 { model.pendingPairingData = nil } })) {
+                Button("Import") { model.confirmPendingPairing() }
+                Button("Cancel", role: .cancel) { model.pendingPairingData = nil }
+            } message: {
+                Text("Another app sent wayfare a pairing file. It lets wayfare control developer services on this iPhone. Import it only if you asked for it.")
+            }
+            .alert("Something went wrong", isPresented: Binding(get: { enabled && model.alertMessage != nil }, set: { if !$0 { model.alertMessage = nil } })) {
+                Button("OK", role: .cancel) { model.alertMessage = nil }
+            } message: {
+                Text(model.alertMessage ?? "")
+            }
+    }
+}
+
+private extension View {
+    func modelAlerts(enabled: Bool) -> some View { modifier(ModelAlerts(enabled: enabled)) }
 }
 
 // MARK: Idle

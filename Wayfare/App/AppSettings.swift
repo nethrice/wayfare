@@ -30,6 +30,7 @@ final class AppSettings {
     var units: UnitSystem { didSet { defaults.set(units.rawValue, forKey: "units") } }
     var idleDrift: Bool { didSet { defaults.set(idleDrift, forKey: "idleDrift") } }
     var extraKeepAlive: Bool { didSet { defaults.set(extraKeepAlive, forKey: "extraKeepAlive") } }
+    var showLocationIndicator: Bool { didSet { defaults.set(showLocationIndicator, forKey: "showLocationIndicator") } }
     var naturalStops: Bool { didSet { defaults.set(naturalStops, forKey: "naturalStops") } }
     var speedStyle: SpeedStyle { didSet { defaults.set(speedStyle.rawValue, forKey: "speedStyle") } }
     var mapStyle: MapStyleChoice { didSet { defaults.set(mapStyle.rawValue, forKey: "mapStyle") } }
@@ -41,6 +42,7 @@ final class AppSettings {
         units = UnitSystem(rawValue: defaults.string(forKey: "units") ?? "") ?? (Locale.current.measurementSystem == .us ? .imperial : metricDefault)
         idleDrift = defaults.object(forKey: "idleDrift") as? Bool ?? true
         extraKeepAlive = defaults.bool(forKey: "extraKeepAlive")
+        showLocationIndicator = defaults.object(forKey: "showLocationIndicator") as? Bool ?? true
         naturalStops = defaults.object(forKey: "naturalStops") as? Bool ?? true
         speedStyle = SpeedStyle(rawValue: defaults.string(forKey: "speedStyle") ?? "") ?? .natural
         mapStyle = MapStyleChoice(rawValue: defaults.string(forKey: "mapStyle") ?? "") ?? .standard
