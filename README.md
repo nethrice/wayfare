@@ -28,7 +28,7 @@ You can teleport anywhere, or take realistic simulated walks, runs, rides and dr
 7. **Finish setup.** wayfare downloads and mounts the Developer Disk Image. Then run **Test teleport** in the setup checklist.
 
 ## Using it
-- **Teleport:** touch and hold the map, then tap **Teleport**. You can also search for a place, or paste coordinates or an Apple Maps or Google Maps link.
+- **Teleport:** touch and hold the map, then tap **Teleport**. You can also search for a place, or paste coordinates or an Apple Maps or Google Maps link. Short links from the Share button work too; wayfare asks Google or Apple where they lead.
 - **Trips:** tap **Start trip** on a place. Pick Walk, Run, Cycle, Drive or Custom, a speed, a speed style (Steady, Natural or Match Apple Maps ETA) and a route. Touch and hold the map to add up to 5 stops.
 - **Stop** (red, top-left) always returns the iPhone to its real location.
 - Keep wayfare running. If iOS ends it, the tunnel and the simulation end too. wayfare uses background location while simulating; turn on *Extra keep-alive* in Settings for more resilience.
@@ -43,6 +43,7 @@ You can teleport anywhere, or take realistic simulated walks, runs, rides and dr
 | **Port 51820 in use** | Another app (SideStore, StikDebug…) is running its own em_proxy. Close it from the app switcher and retry. |
 | **Pairing rejected** | Changing your passcode or resetting invalidates pairing files. Make a new one. On iOS 26.4+ it must be an RPPairing file. |
 | **DDI mount failed** | Check that Developer Mode is on, the iPhone is unlocked and you're on a working network, then retry. *Delete downloaded disk images* in Settings forces a fresh download. |
+| **Location indicator in the Dynamic Island** | Turn off *Show in Dynamic Island* in Settings. iOS only hides it if wayfare's location access is *Always*. |
 | **Simulation stops in the background** | Allow location *Always*, turn on *Extra keep-alive*, and don't swipe wayfare away. |
 | **Works on Wi-Fi, not on mobile data** | This is a known limit of the WireGuard loopback. Use Wi-Fi. |
 

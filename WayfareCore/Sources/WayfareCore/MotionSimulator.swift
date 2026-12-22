@@ -71,6 +71,8 @@ public struct TripState: Sendable, Hashable {
     public var distanceToInstruction: Double?
     public var phase: TripPhase
     public var lap: Int
+    /// True while an open looped route is being travelled back towards its start.
+    public var isReturning: Bool
     public var speedMultiplier: Double
 }
 
@@ -149,7 +151,8 @@ public struct MotionSimulator: Sendable {
         let pos = position()
         let total = totalDistance
         let remaining = max(0, total - distance)
-        let instr = plan.instructions.first { $0.distance > distance + 1 }
+        // Turn texts only make sense in the planned direction, so return laps have none.
+        let instr = isReturnLap ? nil : plan.instructions.first { $0.distance > distance + 1 }
         let p: TripPhase = phase ?? (isFinished ? .finished : (holdRemaining > 0 ? .stoppedAtStop : .running))
         return TripState(
             position: pos,
@@ -165,6 +168,7 @@ public struct MotionSimulator: Sendable {
             distanceToInstruction: instr.map { max(0, $0.distance - distance) },
             phase: p,
             lap: lap,
+            isReturning: isReturnLap,
             speedMultiplier: speedMultiplier
         )
     }
@@ -184,6 +188,9 @@ public struct MotionSimulator: Sendable {
     }
 
     public var currentOffset: (east: Double, north: Double) { (offsetEast, offsetNorth) }
+
+    /// Brings the simulated traveler to rest (e.g. on pause), so motion resumes by accelerating from zero.
+    public mutating func halt() { speed = 0 }
 
     // MARK: Stepping
 
@@ -283,8 +290,7 @@ public struct MotionSimulator: Sendable {
             return
         }
         lap += 1
-        let closed = points.count > 1 && Geodesy.distance(points[0].coordinate, points[points.count - 1].coordinate) < 1
-        if !closed {
+        if !isClosedRoute {
             // Open route: travel back along the same path (there and back again).
             points = RouteDensifier.densify(points.reversed().map(\.coordinate))
         }
@@ -292,6 +298,13 @@ public struct MotionSimulator: Sendable {
         speed = 0
         prepareLap()
     }
+
+    /// Loops whose ends meet repeat as a circuit; open ones go there and back.
+    private var isClosedRoute: Bool {
+        points.count > 1 && Geodesy.distance(points[0].coordinate, points[points.count - 1].coordinate) < 1
+    }
+
+    private var isReturnLap: Bool { lap % 2 == 1 && !isClosedRoute }
 
     private mutating func prepareLap() {
         guard points.count > 1 else {
@@ -318,7 +331,7 @@ public struct MotionSimulator: Sendable {
         let total = totalDistance
         var result: [Stop] = []
         var stopRng = SeededRandom(seed: seed &+ UInt64(lap) &* 7919)
-        let reversed = lap % 2 == 1 && !(points.count > 1 && Geodesy.distance(points[0].coordinate, points[points.count - 1].coordinate) < 1)
+        let reversed = isReturnLap
         for instr in plan.instructions {
             let s = reversed ? total - instr.distance : instr.distance
             guard s > 15, s < total - 15 else { continue }

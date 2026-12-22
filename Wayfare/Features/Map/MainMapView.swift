@@ -78,9 +78,9 @@ struct MainMapView: View {
     private var mapContent: some MapContent {
         // Trip: traveled part dimmed, remaining part vivid.
         if model.sheetContext == .trip, model.runner.route.count > 1 {
-            let split = model.runner.traveledSplit
-            let traveled = Array(model.runner.route[0...max(0, split)]).map(\.cl)
-            let remaining = Array(model.runner.route[max(0, split)...]).map(\.cl)
+            let parts = model.runner.routeParts
+            let traveled = parts.traveled.map(\.cl)
+            let remaining = parts.remaining.map(\.cl)
             if traveled.count > 1 {
                 MapPolyline(coordinates: traveled)
                     .stroke(.gray.opacity(0.55), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))

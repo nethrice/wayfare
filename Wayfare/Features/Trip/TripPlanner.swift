@@ -39,6 +39,8 @@ final class TripPlanner {
     var selectedOptionID: UUID?
     private(set) var isRouting = false
     private(set) var errorMessage: String?
+    /// Identifies the newest route request; older ones are dropped when they finish.
+    @ObservationIgnored private var requestID = 0
 
     var selectedOption: RouteOption? {
         options.first { $0.id == selectedOptionID } ?? options.first
@@ -54,12 +56,14 @@ final class TripPlanner {
         start = nil
         waypoints = []
         destination = nil
-        options = []
-        selectedOptionID = nil
         errorMessage = nil
+        invalidate()
     }
 
+    /// Drops the current options and any request still in flight.
     func invalidate() {
+        requestID += 1
+        isRouting = false
         options = []
         selectedOptionID = nil
     }
@@ -80,9 +84,11 @@ final class TripPlanner {
     /// Calculates route options: MapKit directions (with alternates for single-leg trips) plus a straight line.
     func calculate() async {
         guard let start, let destination else { return }
+        requestID += 1
+        let request = requestID
         isRouting = true
         errorMessage = nil
-        defer { isRouting = false }
+        var failure: String?
         let points = [start] + waypoints + [destination]
         let straight = straightLine(points)
         var results: [RouteOption] = []
@@ -99,12 +105,15 @@ final class TripPlanner {
                     guard let first = leg.first else { throw RoutingError.noRoute }
                     legs.append(first)
                 }
-                results = [option(from: legs, title: "Via \(waypoints.count) stop\(waypoints.count == 1 ? "" : "s")")]
+                results = [option(from: legs, title: "Via \(points.count - 2) stop\(points.count == 3 ? "" : "s")")]
             }
         } catch {
-            errorMessage = "Apple Maps found no \(mode == .drive ? "driving" : "walking") route (\(error.localizedDescription)). The straight-line option still works."
+            failure = "Apple Maps found no \(mode == .drive ? "driving" : "walking") route (\(error.localizedDescription)). The straight-line option still works."
             Log.trip.error("routing failed: \(error.localizedDescription)")
         }
+        guard request == requestID else { return }
+        isRouting = false
+        errorMessage = failure
         results.append(straight)
         options = results
         selectedOptionID = results.first?.id

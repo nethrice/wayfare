@@ -77,10 +77,28 @@ enum PairingStore {
     }
 
     static func importFile(at url: URL) throws -> PairingFile {
+        try save(read(url))
+    }
+
+    private static func read(_ url: URL) throws -> Data {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard let data = try? Data(contentsOf: url) else { throw PairingError.unreadable }
-        return try save(data)
+        return data
+    }
+
+    /// Reads a file another app opened in wayfare, without saving it yet. iOS leaves a copy in
+    /// Documents/Inbox, which is visible in Files; it holds private keys, so it is removed.
+    static func readOpenedFile(at url: URL) throws -> Data {
+        defer {
+            let inbox = URL.documentsDirectory.appendingPathComponent("Inbox", isDirectory: true)
+            if url.deletingLastPathComponent().resolvingSymlinksInPath().path == inbox.resolvingSymlinksInPath().path {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+        let data = try read(url)
+        guard PairingFile.detect(data) != nil else { throw PairingError.unknownFormat }
+        return data
     }
 
     /// Decodes the base64 payload of `wayfare://pairingFile?data=...` (standard or URL-safe alphabet).

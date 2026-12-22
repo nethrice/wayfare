@@ -51,6 +51,9 @@ struct TripHUDView: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
+                } else if state?.isReturning == true {
+                    Label("Heading back to the start", systemImage: "arrow.uturn.backward")
+                        .font(.headline)
                 } else if state?.phase == .finished {
                     Label("Arrived. Holding position.", systemImage: "mappin.circle.fill")
                         .font(.headline)

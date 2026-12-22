@@ -45,6 +45,7 @@ public actor SimulationEngine {
     public func pause() {
         guard !paused, !stopped, !simulator.isFinished else { return }
         paused = true
+        simulator.halt()
         let pos = simulator.position()
         drift = IdleDrift(anchor: pos, seed: seed &+ 99, maxRadius: idleDriftEnabled ? 4 : 0)
         continuation?.yield(simulator.state(phase: .paused))

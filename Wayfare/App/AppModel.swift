@@ -57,7 +57,7 @@ final class AppModel {
         let settings = AppSettings()
         self.settings = settings
         connection = ConnectionManager(backend: BackendFactory.make(demo: demo), demo: demo)
-        connection.settings = { [unowned settings] in (settings.extraKeepAlive, settings.portOverride) }
+        connection.settings = { [unowned settings] in (settings.extraKeepAlive, settings.showLocationIndicator, settings.portOverride) }
         runner.onPosition = { [weak self] c in
             guard let self else { return }
             self.simulatedPosition = c
@@ -198,6 +198,14 @@ final class AppModel {
     // MARK: URLs
 
     func handle(url: URL) {
+        if url.isFileURL {
+            do {
+                pendingPairingData = try PairingStore.readOpenedFile(at: url)
+            } catch {
+                alertMessage = error.localizedDescription
+            }
+            return
+        }
         guard url.scheme?.lowercased() == "wayfare" else { return }
         let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let host = url.host?.lowercased() ?? ""

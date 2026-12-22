@@ -72,6 +72,18 @@ targets:
         SWIFT_INCLUDE_PATHS: "$(inherited) $(SRCROOT)/Frameworks/idevice $(SRCROOT)/Frameworks/EMProxy"
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": "$(inherited) $(SRCROOT)/Frameworks/idevice $(SRCROOT)/Frameworks/EMProxy"
         "OTHER_LDFLAGS[sdk=iphoneos*]": "$(inherited) -lidevice_ffi -lem_proxy -framework Security -framework SystemConfiguration -framework CoreFoundation"
+  WayfareTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [WayfareTests]
+    dependencies:
+      - target: Wayfare
+      - package: WayfareCore
+        product: WayfareCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.nethrice.wayfare.tests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Wayfare:
     build:
@@ -79,5 +91,8 @@ schemes:
         Wayfare: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets: [WayfareTests]
     archive:
       config: Release

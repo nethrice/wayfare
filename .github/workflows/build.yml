@@ -76,6 +76,14 @@ jobs:
           path: wayfare.ipa
           if-no-files-found: error
 
+      - name: Test app on Simulator
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available | grep -E 'iPhone 1[6-9]|iPhone 2' | grep -v Plus | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test -project Wayfare.xcodeproj -scheme Wayfare \
+            -destination "platform=iOS Simulator,id=$DEVICE" \
+            -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: .*Wayfare|Test Case|Executed|TEST|failed" | tail -100
+
       - name: Simulator screenshots
         continue-on-error: true
         run: |
